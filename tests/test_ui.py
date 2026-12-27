@@ -1,40 +1,24 @@
-import pytest
-import streamlit as st
-from app import CodeUnveilIDE
+from app import VERSION, app, resolve_global_command
+from ui_template import INDEX_HTML
 
-def test_ui_initialization_state():
-    ide = CodeUnveilIDE()
-    # Ensure state initialized cleanly
-    assert st.session_state.current_page == "📊 Dashboard"
-    assert st.session_state.editor_theme == "monokai"
-    assert st.session_state.input_code == ""
-    assert st.session_state.notifications == []
-    
-    # Ensure engine keys exist
-    assert "m1_results" in st.session_state
-    assert "m20_results" not in st.session_state # Only goes up to M19 engine results locally + profiler
-    assert "profiler_stats" in st.session_state
+
+def test_cross_platform_ui_template_and_app():
+    assert "CodeUnveil" in INDEX_HTML
+    assert "__VERSION__" in INDEX_HTML
+    assert app.title == f"CodeUnveil v{VERSION}"
+
+    route_paths = {route.path for route in app.routes}
+    assert "/" in route_paths
+    assert "/api/v1/health" in route_paths
+    assert "/api/v1/analyze" in route_paths
+    assert "/api/v1/workspaces" in route_paths
+    assert "/api/v1/qa/audit" in route_paths
+
 
 def test_global_command_router():
-    ide = CodeUnveilIDE()
-    
-    st.session_state.search_query = "> AST Explorer"
-    try:
-        ide.handle_global_command()
-    except Exception as e:
-        # Streamlit's st.rerun() raises a specific Exception (RerunException). 
-        # If it raises that, the route succeeded.
-        assert "rerun" in str(e).lower() or type(e).__name__ == "RerunException"
-        
-    assert st.session_state.current_page == "🌳 AST & Semantics"
-    assert len(st.session_state.notifications) == 1
-    assert "Navigated to" in st.session_state.notifications[0]
-    
-    # Check another route
-    st.session_state.search_query = "> SECURITY"
-    try:
-        ide.handle_global_command()
-    except Exception as e:
-        pass
-    
-    assert st.session_state.current_page == "🛡️ Security Center"
+    assert resolve_global_command("> AST Explorer") == "ast"
+    assert resolve_global_command("> SECURITY") == "security"
+    assert resolve_global_command("> qa") == "qa"
+    assert resolve_global_command("> editor") == "editor"
+    assert resolve_global_command("") is None
+    assert resolve_global_command("unknown command") is None

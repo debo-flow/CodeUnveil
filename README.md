@@ -4,14 +4,14 @@
 
 ### Reveal the Logic Behind Obfuscated Code.
 
-[![Version](https://img.shields.io/badge/version-1.0.0--stable-blue.svg)](#roadmap-and-project-status)
+[![Version](https://img.shields.io/badge/version-2.0.0--crossplatform-blue.svg)](#roadmap-and-project-status)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB.svg?logo=python&logoColor=white)](#technology-stack)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![UI: Streamlit](https://img.shields.io/badge/UI-Streamlit%20IDE-FF4B4B.svg?logo=streamlit&logoColor=white)](#quick-start-guide)
+[![OS: Cross-Platform](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-4c1.svg)](#quick-start-guide)
 [![API: FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg?logo=fastapi&logoColor=white)](#core-features)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](#testing-and-quality-assurance)
-<!-- Replace <OWNER>/<REPO> below with your actual GitHub username and repository name -->
-[![CI Pipeline](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+<!-- Replace debo-flow/CodeUnveil below with your actual GitHub username and repository name -->
+[![CI Pipeline](https://github.com/debo-flow/CodeUnveil/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
 **CodeUnveil** is a static JavaScript deobfuscation and program analysis laboratory built in Python. It combines Abstract Syntax Tree (AST) manipulation, multi-layer encoding resolution, Control Flow Graph (CFG) reconstruction, Z3-backed symbolic execution, semantic type inference, and static taint tracking to transform heavily obfuscated JavaScript into readable, structured, and auditable source code—**without ever executing untrusted scripts.**
 
@@ -321,8 +321,8 @@ flowchart TD
 
 ### Step 1: Clone the Repository
 ```bash
-# Replace <OWNER>/<REPO> with your actual GitHub repository path
-git clone [https://github.com/](https://github.com/)<OWNER>/<REPO>.git
+# Replace debo-flow/CodeUnveil with your actual GitHub repository path
+git clone [https://github.com/](https://github.com/)debo-flow/CodeUnveil.git
 cd CodeUnveil
 ```
 
@@ -364,16 +364,16 @@ pip install -r requirements.txt
 codeunveil
 
 # Or launch directly via Streamlit
-streamlit run app.py
+codeunveil --desktop
 ```
 The application will open in your default browser at `http://localhost:8501`.
 
 <details>
 <summary><strong>🛠️ Troubleshooting Common Installation Issues</strong></summary>
 
-* **`codeunveil: command not found`:** Ensure your virtual environment is activated and that you ran `pip install -e .` so `setuptools` registers the script entry point defined in `pyproject.toml`. Alternatively, run `python codeunveil_cli.py` or `streamlit run app.py`.
+* **`codeunveil: command not found`:** Ensure your virtual environment is activated and that you ran `pip install -e .` so `setuptools` registers the script entry point defined in `pyproject.toml`. Alternatively, run `python codeunveil_cli.py` or `codeunveil --desktop`.
 * **`z3-solver` installation slow or failing on unsupported architectures:** Ensure `pip` is upgraded (`python -m pip install --upgrade pip`) so it fetches the precompiled manylinux/macOS/Windows wheel for `z3-solver`.
-* **Port `8501` or `8000` already in use:** Specify an alternate port for Streamlit via `streamlit run app.py --server.port 8502`. The optional FastAPI server binds to port `8000` only when manually started from the **🧩 Plugins & API** tab.
+* **Port `8501` or `8000` already in use:** Specify an alternate port for Streamlit via `codeunveil --desktop --server.port 8502`. The optional FastAPI server binds to port `8000` only when manually started from the **🧩 Plugins & API** tab.
 
 </details>
 
@@ -381,7 +381,7 @@ The application will open in your default browser at `http://localhost:8501`.
 
 ## Quick Start Guide
 
-1. **Install and Launch:** Activate your virtual environment and run `codeunveil` (or `streamlit run app.py`).
+1. **Install and Launch:** Activate your virtual environment and run `codeunveil` (or `codeunveil --desktop`).
 2. **Create or Select a Project (Optional):** Navigate to **📁 Workspace & Projects** in the sidebar. Create a new project under the `Default Workspace`, or upload `.js` files to associate with your project.
 3. **Configure Analysis Profile (Optional):** Open **⚙️ Config & Profiles** to inspect the active profile (`Balanced Analysis`, `Deep Security Analysis`, or `Fast Analysis`).
 4. **Open the Deobfuscation Editor:** Navigate to **💻 Code Editor** (or type `> editor` in the sidebar **🔍 Global Command** box).
@@ -641,7 +641,7 @@ To ensure transparent and responsible engineering usage, analysts should be awar
 
 ## Roadmap and Project Status
 
-**Current Status:** `v1.0.0 — Production / Stable Release`
+**Current Status:** `v2.0.0 — Cross-Platform Release`
 
 CodeUnveil has completed its full **25-Milestone engineering roadmap**, progressing from a foundational regex/AST deobfuscator into a complete static analysis IDE:
 

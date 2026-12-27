@@ -1,4 +1,3 @@
-import pytest
 from expr_engine import ExprAnalyzer
 
 def test_arithmetic_constant_folding():

@@ -1,4 +1,3 @@
-import pytest
 import base64
 import urllib.parse
 from encoding_engine import EncodingAnalyzer
@@ -21,7 +20,7 @@ def test_base64_decoding():
 
 def test_multi_layer_decoding():
     # Text -> Base64 -> URL Encode -> Hex
-    original = "Secret Multi-Layer Payload!"
+    original = "Secret Multi-Layer Payload!!"
     layer1 = base64.b64encode(original.encode('utf-8')).decode('utf-8')
     layer2 = urllib.parse.quote(layer1)
     layer3 = layer2.encode('utf-8').hex()
@@ -31,7 +30,7 @@ def test_multi_layer_decoding():
     assert result["success"] is True
     assert result["depth"] == 3
     assert result["layers"] == ["Hexadecimal", "URL Encoding", "Base64"]
-    assert result["final_decoded"] == "Secret Multi-Layer Payload!"
+    assert result["final_decoded"] == "Secret Multi-Layer Payload!!"
 
 def test_false_positive_rejection():
     # Valid text that looks like hex but isn't a payload

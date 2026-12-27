@@ -1,7 +1,7 @@
 import esprima
 import json
 import math
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class UNRESOLVED: pass
 
@@ -42,7 +42,7 @@ class ExprAnalyzer:
             elif hasattr(val, 'type'):
                 self._add_parents(val, node)
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         self.reset()
         if not source_code or not source_code.strip():
             return {"status": "error", "message": "Empty input"}
@@ -69,7 +69,7 @@ class ExprAnalyzer:
     def _find_mutations(self, node: Any):
         if not node or not hasattr(node, 'type'): return
         if node.type in ['AssignmentExpression', 'UpdateExpression']:
-            target = getattr(node, 'left', getattr(node, 'argument', None))
+            target = getattr(node, 'left', None) or getattr(node, 'argument', None)
             if target and target.type == 'Identifier':
                 self.mutated_vars.add(target.name)
         # Deep object mutations e.g., obj.x = 1 tracking to root obj
@@ -188,7 +188,7 @@ class ExprAnalyzer:
     def _is_lvalue(self, node: Any) -> bool:
         p = getattr(node, 'parent', None)
         if not p: return False
-        if p.type in ['AssignmentExpression', 'UpdateExpression'] and getattr(p, 'left', getattr(p, 'argument', None)) == node: return True
+        if p.type in ['AssignmentExpression', 'UpdateExpression'] and (getattr(p, 'left', None) or getattr(p, 'argument', None)) == node: return True
         if p.type == 'VariableDeclarator' and p.id == node: return True
         if p.type in ['FunctionDeclaration', 'FunctionExpression'] and getattr(p, 'id', None) == node: return True
         return False
@@ -209,12 +209,12 @@ class ExprAnalyzer:
         try:
             v = int(float(val))
             return (v & 0xFFFFFFFF) - (0x100000000 if (v & 0x80000000) else 0)
-        except: return 0
+        except Exception: return 0
 
     def _to_uint32(self, val):
         try:
             return int(float(val)) & 0xFFFFFFFF
-        except: return 0
+        except Exception: return 0
 
     def _js_format(self, val: Any) -> str:
         if val is None: return "null"
@@ -239,7 +239,7 @@ class ExprAnalyzer:
                 if isinstance(arg, bool): return "boolean"
                 if isinstance(arg, (int, float)): return "number"
                 if isinstance(arg, str): return "string"
-        except: pass
+        except Exception: pass
         return UNRESOLVED
 
     def _eval_binary(self, op, left, right):
@@ -258,9 +258,9 @@ class ExprAnalyzer:
             elif op == '%':
                 return float('nan') if float(right) == 0 else float(left) % float(right)
             elif op == '==': return left == right
-            elif op == '===': return type(left) == type(right) and left == right
+            elif op == '===': return type(left) is type(right) and left == right
             elif op == '!=': return left != right
-            elif op == '!==': return type(left) != type(right) or left != right
+            elif op == '!==': return type(left) is not type(right) or left != right
             elif op == '<': return float(left) < float(right)
             elif op == '<=': return float(left) <= float(right)
             elif op == '>': return float(left) > float(right)
@@ -271,22 +271,26 @@ class ExprAnalyzer:
             elif op == '<<': return self._to_int32(left) << (self._to_uint32(right) & 0x1F)
             elif op == '>>': return self._to_int32(left) >> (self._to_uint32(right) & 0x1F)
             elif op == '>>>': return self._to_uint32(left) >> (self._to_uint32(right) & 0x1F)
-        except: pass
+        except Exception: pass
         return UNRESOLVED
 
-    def transform(self, source_code: str, approved: List[Dict[str, Any]]) -> str:
+    def transform(self, source_code: str, approved: list[dict[str, Any]]) -> str:
         replacements = []
         for l in approved:
             if not l.get("apply", False): continue
             rng = l["range"]
-            replacements.append((rng[0], rng[1], str(l["resolved_value"])))
+            val = l["resolved_value"] if "resolved_value" in l else l["resolved"]
+            replacements.append((rng[0], rng[1], str(val)))
             
-        # Prioritize largest overarching nodes to prevent partial inner string injections
-        replacements.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        filtered = [
+            r for r in replacements
+            if not any(o != r and o[0] <= r[0] and o[1] >= r[1] and (o[1] - o[0] > r[1] - r[0]) for o in replacements)
+        ]
+        filtered.sort(key=lambda x: x[0], reverse=True)
         
         res = list(source_code)
         last_idx = float('inf')
-        for start, end, text in replacements:
+        for start, end, text in filtered:
             if end <= last_idx:
                 res[start:end] = list(text)
                 last_idx = start

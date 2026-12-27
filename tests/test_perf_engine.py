@@ -1,4 +1,3 @@
-import pytest
 from perf_engine import AnalysisCache, PipelineOrchestrator
 
 def test_cache_hit_ratio_and_fingerprint():

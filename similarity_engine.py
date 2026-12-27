@@ -1,22 +1,22 @@
 import esprima
 import hashlib
 from collections import Counter
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class ASTNormalizer:
     """Normalizes AST to strip out variables and literals for Type-2/Type-3 clone detection."""
     
     @staticmethod
-    def extract_structure(node: Any, ignore_identifiers=False, ignore_literals=False) -> List[str]:
+    def extract_structure(node: Any, ignore_identifiers=False, ignore_literals=False) -> list[str]:
         tokens = []
         def walk(n):
             if not n or not hasattr(n, 'type'): return
             
             ntype = n.type
-            if ignore_identifiers and ntype == 'Identifier':
-                tokens.append("VAR")
-            elif ignore_literals and ntype == 'Literal':
-                tokens.append("LIT")
+            if ntype == 'Identifier':
+                tokens.append("VAR" if ignore_identifiers else f"ID:{getattr(n, 'name', '')}")
+            elif ntype == 'Literal':
+                tokens.append("LIT" if ignore_literals else f"LIT:{getattr(n, 'value', '')}")
             else:
                 tokens.append(ntype)
                 if ntype == 'BinaryExpression':
@@ -49,16 +49,16 @@ class SimilarityEngine:
             "fingerprint_b": ""
         }
 
-    def _hash(self, tokens: List[str]) -> str:
+    def _hash(self, tokens: list[str]) -> str:
         return hashlib.sha256("".join(tokens).encode('utf-8')).hexdigest()
 
-    def _jaccard(self, list_a: List[str], list_b: List[str]) -> float:
+    def _jaccard(self, list_a: list[str], list_b: list[str]) -> float:
         set_a, set_b = set(list_a), set(list_b)
         intersection = len(set_a.intersection(set_b))
         union = len(set_a.union(set_b))
         return intersection / union if union > 0 else 1.0
 
-    def _cosine_token_frequency(self, list_a: List[str], list_b: List[str]) -> float:
+    def _cosine_token_frequency(self, list_a: list[str], list_b: list[str]) -> float:
         vec_a = Counter(list_a)
         vec_b = Counter(list_b)
         intersection = set(vec_a.keys()).intersection(set(vec_b.keys()))
@@ -70,7 +70,7 @@ class SimilarityEngine:
         if mag_a == 0 or mag_b == 0: return 1.0 if mag_a == mag_b else 0.0
         return dot_product / (mag_a * mag_b)
 
-    def compare(self, source_a: str, source_b: str) -> Dict[str, Any]:
+    def compare(self, source_a: str, source_b: str) -> dict[str, Any]:
         """Performs deep structural and token-based comparison between two source strings."""
         self.reset()
         
@@ -103,12 +103,17 @@ class SimilarityEngine:
             self.stats["ast_jaccard_score"] = self._jaccard(tokens_a_norm, tokens_b_norm)
             freq_similarity = self._cosine_token_frequency(tokens_a_norm, tokens_b_norm)
 
-            # 4. CFG Branch Similarity
-            cfg_a_branches = tokens_a_norm.count('IfStatement') + tokens_a_norm.count('SwitchStatement') + tokens_a_norm.count('WhileStatement')
-            cfg_b_branches = tokens_b_norm.count('IfStatement') + tokens_b_norm.count('SwitchStatement') + tokens_b_norm.count('WhileStatement')
-            max_b = max(cfg_a_branches, cfg_b_branches)
-            min_b = min(cfg_a_branches, cfg_b_branches)
-            self.stats["cfg_edge_similarity"] = (min_b / max_b) if max_b > 0 else 1.0
+            # 4. CFG Branch Similarity (typed multiset overlap)
+            cfg_types = {'IfStatement', 'SwitchStatement', 'WhileStatement', 'ForStatement', 'DoWhileStatement'}
+            cfg_a = Counter(t for t in tokens_a_norm if t in cfg_types)
+            cfg_b = Counter(t for t in tokens_b_norm if t in cfg_types)
+            if not cfg_a and not cfg_b:
+                self.stats["cfg_edge_similarity"] = 1.0
+            else:
+                keys = set(cfg_a) | set(cfg_b)
+                inter = sum(min(cfg_a[k], cfg_b[k]) for k in keys)
+                union = sum(max(cfg_a[k], cfg_b[k]) for k in keys)
+                self.stats["cfg_edge_similarity"] = (inter / union) if union > 0 else 1.0
 
             # 5. Composite Overall Similarity Score
             # Weighting: 40% Structure Jaccard, 40% Token Freq, 20% CFG edges

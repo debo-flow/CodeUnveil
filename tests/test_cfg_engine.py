@@ -1,4 +1,3 @@
-import pytest
 from cfg_engine import CFGAnalyzer
 
 def test_basic_cfg_stats():

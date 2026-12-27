@@ -1,8 +1,7 @@
 import esprima
 import time
-import json
 import traceback
-from typing import Dict, Any, List, Tuple
+from typing import Any
 from semantic_engine import SemanticAnalyzer
 
 class TestCase:
@@ -34,11 +33,11 @@ class ASTComparator:
         return node
 
     @staticmethod
-    def diff(ast1_dict: Any, ast2_dict: Any) -> Dict[str, Any]:
+    def diff(ast1_dict: Any, ast2_dict: Any) -> dict[str, Any]:
         stats = {"added": 0, "removed": 0, "modified": 0, "preserved": 0, "dangerous_changes": []}
         
         def compare(n1, n2, path=""):
-            if type(n1) != type(n2):
+            if type(n1) is not type(n2):
                 stats["modified"] += 1
                 return
             
@@ -77,13 +76,13 @@ class SemanticValidator:
     """Validates Semantic Consistency between Original and Transformed code."""
     
     @staticmethod
-    def validate(orig_code: str, trans_code: str) -> Dict[str, Any]:
+    def validate(orig_code: str, trans_code: str) -> dict[str, Any]:
         engine = SemanticAnalyzer()
         orig_res = engine.analyze(orig_code)
         trans_res = engine.analyze(trans_code)
         
         issues = []
-        if orig_res["status"] != "success" or trans_res["status"] != "success"]:
+        if orig_res["status"] != "success" or trans_res["status"] != "success":
             return {"status": "error", "issues": ["Semantic analysis failed during validation."]}
             
         orig_syms = {s["name"]: s for s in orig_res["symbols"]}
@@ -130,19 +129,19 @@ class ValidationEngine:
             res = test_fn()
             test.status = "PASS" if res else "FAIL"
             if not res: test.error_info = "Validation assertion failed."
-        except Exception as e:
+        except Exception:
             test.status = "FAIL"
             test.error_info = traceback.format_exc()
         finally:
             test.duration_ms = (time.time() - start) * 1000
             self.tests.append(test)
 
-    def run_regression_suite(self) -> Dict[str, Any]:
+    def run_regression_suite(self) -> dict[str, Any]:
         self.tests = []
         
         # M1: Formatter Idempotency (Metamorphic Property)
         def m1_idempotence():
-            from app import DeobfuscatorEngine
+            from perf_engine import DeobfuscatorEngine
             c, _ = DeobfuscatorEngine.process("var x=1;")
             c2, _ = DeobfuscatorEngine.process(c)
             return c == c2
@@ -175,7 +174,7 @@ class ValidationEngine:
             "stats": stats
         }
 
-    def run_differential_analysis(self, orig_code: str, trans_code: str) -> Dict[str, Any]:
+    def run_differential_analysis(self, orig_code: str, trans_code: str) -> dict[str, Any]:
         """Runs AST Diffing and Semantic Consistency checks between code states."""
         try:
             tree1 = esprima.parseScript(orig_code, {"tolerant": True})

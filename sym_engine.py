@@ -1,7 +1,6 @@
 import esprima
-import json
 import z3
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class SymState:
     def __init__(self, parent=None):
@@ -55,7 +54,7 @@ class SymEngine:
             "timeout_count": 0
         }
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         self.reset()
         if not source_code or not source_code.strip():
             return {"status": "error", "message": "Empty input"}
@@ -126,7 +125,7 @@ class SymEngine:
             return f"Line {node.loc.start.line}"
         return "Unknown"
 
-    def _explore_path(self, statements: List[Any], state: SymState, depth: int, block_name: str, loop_counters: Dict[str, int] = None):
+    def _explore_path(self, statements: list[Any], state: SymState, depth: int, block_name: str, loop_counters: dict[str, int] = None):
         """Recursively explores execution paths in the AST up to a bounded depth."""
         if depth > self.max_depth:
             self.completed_paths.append(SymPath(state, "Unknown (Max Depth Exceeded)", "N/A", block_name))
@@ -178,13 +177,13 @@ class SymEngine:
             true_state = state.clone()
             if z3.is_bool(cond_val): true_state.add_condition(cond_val)
             true_block = [node.consequent] + remaining
-            self._explore_path(true_block, true_state, depth + 1, f"If (True) {self._loc_str(node)}", loop_counters)
+            self._explore_path(true_block, true_state, depth + 1, f"If (True) {self._loc_str(node)}", dict(loop_counters))
             
             # FALSE Branch
             false_state = state.clone()
             if z3.is_bool(cond_val): false_state.add_condition(z3.Not(cond_val))
             false_block = ([node.alternate] if getattr(node, 'alternate', None) else []) + remaining
-            self._explore_path(false_block, false_state, depth + 1, f"If (False) {self._loc_str(node)}", loop_counters)
+            self._explore_path(false_block, false_state, depth + 1, f"If (False) {self._loc_str(node)}", dict(loop_counters))
 
         elif ntype in ['WhileStatement', 'ForStatement']:
             loop_id = str(id(node))
@@ -235,8 +234,8 @@ class SymEngine:
         
         if ntype == 'Literal':
             val = node.value
-            if isinstance(val, int): return z3.IntVal(val)
             if isinstance(val, bool): return z3.BoolVal(val)
+            if isinstance(val, int): return z3.IntVal(val)
             return str(val) # Strings fallback, bounded support in simple equations
 
         elif ntype == 'Identifier':

@@ -1,6 +1,5 @@
 import esprima
-import json
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class CFGAnalyzer:
     """Advanced Control Flow Graph, State Transition, and Deflattening Engine."""
@@ -26,6 +25,7 @@ class CFGAnalyzer:
             "detected": False,
             "state_variables": set(),
             "initial_states": {}, # var_name -> initial literal value
+            "while_ranges": {},
             "states": {},         # var_name -> { case_val -> { 'payload_ranges': [], 'next_states': [] } }
             "transitions": [],
             "reconstruction_queue": [] # Safe unrolled payloads
@@ -42,7 +42,7 @@ class CFGAnalyzer:
         self._node_id_counter += 1
         return f"node_{self._node_id_counter}"
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         """Parses AST with ranges to perform CFG structural analysis and CFF deflattening."""
         self.reset()
         if not source_code or not source_code.strip():
@@ -77,6 +77,7 @@ class CFGAnalyzer:
                 "cff": {
                     "detected": self.cff["detected"],
                     "state_variables": list(self.cff["state_variables"]),
+                    "initial_states": self.cff["initial_states"],
                     "transitions": self.cff["transitions"],
                     "reconstruction_queue": self.cff["reconstruction_queue"],
                     "states": self.cff["states"]
@@ -205,7 +206,7 @@ class CFGAnalyzer:
                                         self.cff["transitions"].append({"Case/State": str(case_val), "Transitions To": str(n_state)})
                                         
                                 # Track the range of the While loop to queue replacement
-                                self.cff["states"][state_var]["_while_range"] = n.range
+                                self.cff["while_ranges"][state_var] = n.range
 
             for key, val in vars(n).items():
                 if key in ['type', 'range', 'loc']: continue
@@ -235,11 +236,11 @@ class CFGAnalyzer:
                     for pr in state_info["payload_ranges"]:
                         reconstructed_source += self.source_code[pr[0]:pr[1]] + "\n"
                         
-                if is_safe and "_while_range" in states:
+                if is_safe and state_var in self.cff["while_ranges"]:
                     self.cff["reconstruction_queue"].append({
                         "state_var": state_var,
                         "type": "Deflatten Array Dispatcher",
-                        "original_range": states["_while_range"],
+                        "original_range": self.cff["while_ranges"][state_var],
                         "reconstructed_code": reconstructed_source,
                         "confidence": "High"
                     })
@@ -272,11 +273,11 @@ class CFGAnalyzer:
                     else:
                         is_safe = False # Conditional logic inside dispatcher, requires symbolic exec
                         
-                if is_safe and len(visited) > 1 and "_while_range" in states:
+                if is_safe and len(visited) > 1 and state_var in self.cff["while_ranges"]:
                     self.cff["reconstruction_queue"].append({
                         "state_var": state_var,
                         "type": "Deflatten Linear Dispatcher",
-                        "original_range": states["_while_range"],
+                        "original_range": self.cff["while_ranges"][state_var],
                         "reconstructed_code": reconstructed_source,
                         "confidence": "High"
                     })
@@ -309,7 +310,7 @@ class CFGAnalyzer:
                     walk(val)
         walk(node)
 
-    def transform(self, source_code: str, approved_deflatten: List[Dict[str, Any]] = None) -> str:
+    def transform(self, source_code: str, approved_deflatten: list[dict[str, Any]] = None) -> str:
         """Applies M6 Simplifications AND M14 Deflattening Queues."""
         replacements = list(self.replacements) # (start, end, new_str, reason)
         
@@ -340,7 +341,7 @@ class CFGAnalyzer:
             
         return "".join(res)
 
-    def _generate_dot(self, nodes: List[str], edges: List[str], title="CFG") -> str:
+    def _generate_dot(self, nodes: list[str], edges: list[str], title="CFG") -> str:
         dot = [
             f'digraph {title} {{',
             '  rankdir=TB;',

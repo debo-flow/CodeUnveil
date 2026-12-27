@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import Any
 
 class SignatureDB:
     """Modular database of JavaScript obfuscation signatures."""
@@ -71,5 +71,5 @@ class SignatureDB:
     ]
 
     @staticmethod
-    def get_signatures() -> List[Dict[str, Any]]:
+    def get_signatures() -> list[dict[str, Any]]:
         return SignatureDB.SIGNATURES

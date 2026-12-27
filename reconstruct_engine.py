@@ -1,12 +1,12 @@
 import esprima
 import json
-from typing import Dict, Any, List
+from typing import Any
 
 class CodeQualityAnalyzer:
     """Calculates Readability and Quality Statistics of Source Code via AST."""
     
     @staticmethod
-    def analyze(code: str) -> Dict[str, Any]:
+    def analyze(code: str) -> dict[str, Any]:
         lines = code.splitlines()
         stats = {
             "total_lines": len(lines),
@@ -129,10 +129,7 @@ class ASTGenerator:
         is_async = "async " if getattr(node, 'async', False) else ""
         params = ", ".join(self._visit(p) for p in getattr(node, 'params', []))
         body = self._visit(node.body)
-        if len(getattr(node, 'params', [])) == 1 and getattr(node.params[0], 'type', '') == 'Identifier':
-            param_str = params
-        else:
-            param_str = f"({params})"
+        param_str = f"({params})"
         return f"{is_async}{param_str} => {body}"
 
     def _visit_IfStatement(self, node: Any, _pt) -> str:
@@ -275,7 +272,7 @@ class ReconstructionPipeline:
     """Manages the fully integrated M1-M12 stage executions."""
     
     @staticmethod
-    def rebuild_ast_source(code: str) -> Tuple[bool, str, str]:
+    def rebuild_ast_source(code: str) -> tuple[bool, str, str]:
         """Validates the code via AST parsing and cleanly regenerates it using the M12 ASTGenerator."""
         try:
             tree = esprima.parseScript(code, {"tolerant": True})

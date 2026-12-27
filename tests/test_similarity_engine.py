@@ -1,4 +1,3 @@
-import pytest
 from similarity_engine import SimilarityEngine
 
 def test_type1_exact_match():

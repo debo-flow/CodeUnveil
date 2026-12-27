@@ -1,5 +1,5 @@
 import time
-from typing import Dict, Any, List
+from typing import Any
 from orchestrator_v2 import MultiPassOrchestrator
 from perf_engine import AnalysisCache
 
@@ -17,7 +17,7 @@ class BenchmarkLaboratory:
         self.cache = AnalysisCache(max_size=10)
         self.orchestrator = MultiPassOrchestrator(self.cache)
 
-    def run_suite(self, config: Dict[str, Any]) -> Dict[str, Any]:
+    def run_suite(self, config: dict[str, Any]) -> dict[str, Any]:
         results = []
         overall_t0 = time.time()
         
@@ -25,7 +25,7 @@ class BenchmarkLaboratory:
             t0 = time.time()
             # Force uncached run for benchmark accuracy
             conf = config.copy()
-            conf["benchmark_nonce"] = time.time() 
+            conf["benchmark_nonce"] = time.time()
             
             state = self.orchestrator.execute_multipass(source, conf)
             t1 = time.time()

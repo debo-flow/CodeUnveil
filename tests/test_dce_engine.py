@@ -1,4 +1,3 @@
-import pytest
 from dce_engine import DCEAnalyzer
 
 def test_unused_variables_and_functions():
@@ -30,7 +29,7 @@ def test_unused_variables_and_functions():
 def test_shadowed_scope_preservation():
     engine = DCEAnalyzer()
     code = """
-    var x = 1; 
+    var x = 1;
     function test() {
         var x = 2; // Shadows outer x
         console.log(x);

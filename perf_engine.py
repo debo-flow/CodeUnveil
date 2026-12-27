@@ -1,11 +1,11 @@
 import time
+import json
 import hashlib
 import psutil
 import os
 import jsbeautifier
 import re
-import concurrent.futures
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 from ast_engine import ASTAnalyzer
 from string_engine import StringAnalyzer
@@ -17,7 +17,7 @@ from rename_engine import RenameAnalyzer
 from array_engine import ArrayAnalyzer
 from function_engine import FunctionAnalyzer
 from expr_engine import ExprAnalyzer
-from reconstruct_engine import ASTGenerator, CodeQualityAnalyzer, ReconstructionPipeline
+from reconstruct_engine import CodeQualityAnalyzer, ReconstructionPipeline
 from security_engine import SecurityAnalyzer
 from sym_engine import SymEngine
 from similarity_engine import SimilarityEngine
@@ -29,7 +29,7 @@ from plugin_engine import PluginRegistry, TransformationPlugin, DetectionPlugin,
 
 class CodeAnalyzer:
     @staticmethod
-    def analyze(code: str) -> Dict[str, Any]:
+    def analyze(code: str) -> dict[str, Any]:
         if not code or not code.strip(): return {"error": "Empty input"}
         return {
             "hex_count": len(re.findall(r'\b0x[0-9a-fA-F]+\b', code, re.IGNORECASE)),
@@ -41,12 +41,12 @@ class CodeAnalyzer:
 
 class DeobfuscatorEngine:
     @staticmethod
-    def process(code: str) -> Tuple[str, str]:
+    def process(code: str) -> tuple[str, str]:
         if not code or not code.strip(): raise ValueError("No JavaScript code provided.")
         try:
             opts = jsbeautifier.default_options()
             opts.indent_size = 4; opts.space_in_empty_paren = True; opts.preserve_newlines = True
-            opts.max_preserve_newlines = 2; opts.break_chained_methods = True; opts.unescape_strings = False 
+            opts.max_preserve_newlines = 2; opts.break_chained_methods = True; opts.unescape_strings = False
             return jsbeautifier.beautify(code, opts), "Success"
         except Exception as e: return "", f"Processing Error: {str(e)}"
 
@@ -57,11 +57,11 @@ class AnalysisCache:
         self.hits = 0
         self.misses = 0
 
-    def _hash(self, source: str, config: Dict[str, Any]) -> str:
+    def _hash(self, source: str, config: dict[str, Any]) -> str:
         key_string = source + json.dumps(config, sort_keys=True)
         return hashlib.sha256(key_string.encode('utf-8')).hexdigest()
 
-    def get(self, source: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    def get(self, source: str, config: dict[str, Any]) -> dict[str, Any]:
         k = self._hash(source, config)
         if k in self.cache:
             self.hits += 1
@@ -69,12 +69,12 @@ class AnalysisCache:
         self.misses += 1
         return None
 
-    def put(self, source: str, config: Dict[str, Any], results: Dict[str, Any]):
+    def put(self, source: str, config: dict[str, Any], results: dict[str, Any]):
         if len(self.cache) >= self.max_size:
             self.cache.pop(next(iter(self.cache)))
         self.cache[self._hash(source, config)] = results
         
-    def get_stats(self) -> Dict[str, int]:
+    def get_stats(self) -> dict[str, int]:
         total = self.hits + self.misses
         hit_ratio = (self.hits / total * 100) if total > 0 else 0
         return {"hits": self.hits, "misses": self.misses, "ratio": round(hit_ratio, 2), "size": len(self.cache)}
@@ -103,11 +103,13 @@ class PipelineOrchestrator:
         self.cache = cache
         self.registry = PluginRegistry.get_instance() # M23 Integration
 
-    def execute(self, source_code: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, source_code: str, config: dict[str, Any]) -> dict[str, Any]:
         cached_result = self.cache.get(source_code, config)
         if cached_result:
-            cached_result["profiler_stats"]["cached_run"] = True
-            return cached_result
+            out = dict(cached_result)
+            out["profiler_stats"] = dict(cached_result["profiler_stats"])
+            out["profiler_stats"]["cached_run"] = True
+            return out
 
         profiler = Profiler()
         state = {}
@@ -129,7 +131,7 @@ class PipelineOrchestrator:
             else:
                 state["m4_results"] = None
                 
-            state["m5_results"] = profiler.profile_stage("Obfuscator Signatures (M5)", DetectionEngine().analyze, user_input=source_code, ast_metrics=state["m2_results"])
+            state["m5_results"] = profiler.profile_stage("Obfuscator Signatures (M5)", DetectionEngine().analyze, source_code=source_code, ast_metrics=state["m2_results"])
             
             cfg_engine = CFGAnalyzer()
             state["m14_code_base"] = transformed_code
@@ -170,7 +172,10 @@ class PipelineOrchestrator:
             for p in trans_plugins:
                 transformed_code = profiler.profile_stage(f"Plugin Transform ({p.metadata.name})", p.transform, transformed_code, state["m2_results"])
                 
-            processed, d_status = profiler.profile_stage("JS Beautify (M1)", DeobfuscatorEngine.process, transformed_code)
+            if not transformed_code.strip():
+                processed, d_status = "// All dead code eliminated", "Success"
+            else:
+                processed, d_status = profiler.profile_stage("JS Beautify (M1)", DeobfuscatorEngine.process, transformed_code)
             
             if d_status == "Success":
                 state["processed_code"] = processed

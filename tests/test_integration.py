@@ -1,4 +1,3 @@
-import pytest
 from perf_engine import PipelineOrchestrator, AnalysisCache
 
 def test_full_pipeline_cross_module_integration():

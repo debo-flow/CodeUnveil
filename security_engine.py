@@ -1,6 +1,6 @@
 import esprima
-import json
-from typing import Dict, Any, List
+import html
+from typing import Any
 from security_rules import RuleSet
 
 class SecurityAnalyzer:
@@ -32,7 +32,7 @@ class SecurityAnalyzer:
             return snip[:100] + "..." if len(snip) > 100 else snip
         return ""
 
-    def analyze(self, source_code: str, obfuscation_metrics: Dict[str, Any] = None) -> Dict[str, Any]:
+    def analyze(self, source_code: str, obfuscation_metrics: dict[str, Any] = None) -> dict[str, Any]:
         self.reset()
         if not source_code or not source_code.strip():
             return {"status": "error", "message": "Empty input"}
@@ -148,7 +148,7 @@ class SecurityAnalyzer:
         })
         self.finding_id_counter += 1
 
-    def _integrate_obfuscation_risk(self, m5_metrics: Dict[str, Any]):
+    def _integrate_obfuscation_risk(self, m5_metrics: dict[str, Any]):
         if not m5_metrics or m5_metrics.get("status") != "success": return
         level = m5_metrics.get("severity_level", 0)
         
@@ -170,7 +170,7 @@ class SecurityAnalyzer:
             self.finding_id_counter += 1
 
     @staticmethod
-    def generate_html_report(results: Dict[str, Any]) -> str:
+    def generate_html_report(results: dict[str, Any]) -> str:
         findings_html = ""
         for f in results.get("findings", []):
             color = {"Critical": "#ff4b4b", "High": "#ff7600", "Medium": "#f5b700", "Low": "#0088ff", "Informational": "#888888"}.get(f["severity"], "#fff")
@@ -180,13 +180,13 @@ class SecurityAnalyzer:
                 <p><strong>Category:</strong> {f['category']} | <strong>Confidence:</strong> {f['confidence']}</p>
                 <p><strong>Location:</strong> {f['location']}</p>
                 <p><strong>Description:</strong> {f['description']}</p>
-                <pre style="background: #000; padding: 10px; border-radius: 3px;"><code>{f['snippet']}</code></pre>
+                <pre style="background: #000; padding: 10px; border-radius: 3px;"><code>{html.escape(str(f['snippet']))}</code></pre>
                 <p><strong>Remediation:</strong> {f['remediation']}</p>
                 <p><strong>Status:</strong> {f['status']} | <strong>Notes:</strong> {f['notes']}</p>
             </div>
             """
             
-        html = f"""
+        report_html = f"""
         <html>
         <head><title>CodeUnveil Security Report</title><style>body {{ font-family: sans-serif; background: #121212; color: #eee; padding: 20px; }}</style></head>
         <body>
@@ -204,4 +204,4 @@ class SecurityAnalyzer:
         </body>
         </html>
         """
-        return html
+        return report_html

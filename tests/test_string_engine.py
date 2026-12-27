@@ -1,4 +1,3 @@
-import pytest
 from string_engine import StringAnalyzer
 
 def test_hex_unicode_decoding():
@@ -54,7 +53,7 @@ def test_overlap_resolution_safety():
     engine = StringAnalyzer()
     # Encoded strings INSIDE a concatenation. Engine should fold it cleanly into ONE string.
     code = "var res = '\\x61' + '\\x62' + '\\x63';"
-    result = engine.analyze(code)
+    engine.analyze(code)
     
     transformed = engine.transform()
     assert '"abc"' in transformed

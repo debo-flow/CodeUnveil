@@ -1,6 +1,6 @@
 import esprima
 import json
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class StringAnalyzer:
     """Handles AST-based JavaScript string detection, decoding, and static concatenation."""
@@ -24,7 +24,7 @@ class StringAnalyzer:
             "string_arrays_detected": 0
         }
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         """Parses source to analyze and queue transformations for strings."""
         self.reset()
         if not source_code or not source_code.strip():
@@ -74,7 +74,7 @@ class StringAnalyzer:
             if is_encoded:
                 self.stats["encoded_strings"] += 1
                 try:
-                    # esprima safely decodes the value natively. 
+                    # esprima safely decodes the value natively.
                     # We ensure_ascii=False to preserve readable Unicode.
                     clean_str = json.dumps(node.value, ensure_ascii=False)
                     if clean_str != raw:
@@ -86,7 +86,7 @@ class StringAnalyzer:
         # 2. Analyze Concatenations (Only statically provable ones)
         if node.type == 'BinaryExpression' and node.operator == '+':
             val, rng = self._evaluate_concat(node)
-            if val is not None and getattr(node, '_concat_processed', False) is False:
+            if val is not None and not getattr(node, '_concat_processed', False):
                 self._mark_processed(node) # Prevent children from being processed again
                 raw_expr = self.source_code[rng[0]:rng[1]]
                 clean_str = json.dumps(val, ensure_ascii=False)
@@ -107,7 +107,7 @@ class StringAnalyzer:
             elif hasattr(val, 'type'):
                 self._walk(val)
 
-    def _evaluate_concat(self, node: Any) -> Tuple[str, List[int]]:
+    def _evaluate_concat(self, node: Any) -> tuple[str, list[int]]:
         """Recursively checks if a binary expression consists entirely of static strings."""
         if getattr(node, 'type', None) == 'Literal' and isinstance(getattr(node, 'value', None), str):
             return node.value, node.range

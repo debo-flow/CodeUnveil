@@ -3,7 +3,7 @@ import zipfile
 import io
 import json
 import esprima
-from typing import Dict, Any, List, Set, Tuple
+from typing import Any
 
 class ProjectAnalyzer:
     """Advanced JavaScript Dependency Analysis & Module Intelligence Engine."""
@@ -16,7 +16,7 @@ class ProjectAnalyzer:
     def reset(self):
         self.files = {}          # filepath -> content
         self.modules = {}        # filepath -> { imports: [], exports: [], type: '' }
-        self.package_json = {}   
+        self.package_json = {}
         self.dependency_graph = {} # filepath -> list of resolved filepaths
         self.circular_chains = []
         self.external_deps = set()
@@ -28,7 +28,7 @@ class ProjectAnalyzer:
             "isolated_modules": 0
         }
 
-    def analyze_zip(self, zip_bytes: bytes) -> Dict[str, Any]:
+    def analyze_zip(self, zip_bytes: bytes) -> dict[str, Any]:
         """Safely extracts a ZIP in memory and analyzes the project architecture."""
         self.reset()
         
@@ -81,7 +81,7 @@ class ProjectAnalyzer:
                 if info.file_size > self.max_file_size: continue
                 
                 # Normalize paths and strip absolute or upward traversal dots
-                safe_name = info.filename.lstrip("/")
+                safe_name = info.filename.replace("\\", "/").lstrip("/")
                 if ".." in safe_name: continue
                 
                 ext = os.path.splitext(safe_name)[1].lower()
@@ -225,7 +225,7 @@ class ProjectAnalyzer:
     def _analyze_architecture(self):
         # Find files with no incoming edges (potential entry points or dead modules)
         incoming = {node: 0 for node in self.dependency_graph}
-        for node, edges in self.dependency_graph.items():
+        for _node, edges in self.dependency_graph.items():
             for e in edges:
                 if e in incoming: incoming[e] += 1
                 

@@ -1,7 +1,6 @@
 import esprima
-import json
 import re
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class RenameScope:
     def __init__(self, parent=None, scope_type="block"):
@@ -25,7 +24,7 @@ class RenameScope:
                 "scope_type": self.scope_type
             }
 
-    def add_reference(self, name: str, range_: List[int]) -> bool:
+    def add_reference(self, name: str, range_: list[int]) -> bool:
         if name in self.bindings:
             self.bindings[name]["ref_ranges"].append(range_)
             return True
@@ -75,7 +74,7 @@ class RenameAnalyzer:
             elif hasattr(val, 'type'):
                 self._add_parents(val, node)
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         """Parses the code to extract variable declarations and map usages."""
         self.reset()
         if not source_code or not source_code.strip():
@@ -111,7 +110,13 @@ class RenameAnalyzer:
     def _walk_and_build(self, node: Any):
         if not node or not hasattr(node, 'type'): return
 
-        is_scope = node.type in ['BlockStatement', 'Program']
+        if node.type == 'FunctionDeclaration' and getattr(node, 'id', None):
+            target_scope = self.current_scope
+            while target_scope.parent and target_scope.scope_type != 'function' and target_scope.scope_type != 'global':
+                target_scope = target_scope.parent
+            self._extract_declarations(node.id, 'function', target_scope)
+
+        is_scope = node.type == 'BlockStatement'
         is_func = node.type in ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']
 
         if is_func:
@@ -129,12 +134,6 @@ class RenameAnalyzer:
                 while target_scope.parent and target_scope.scope_type != 'function':
                     target_scope = target_scope.parent
             self._extract_declarations(node.id, kind, target_scope)
-            
-        elif node.type == 'FunctionDeclaration' and getattr(node, 'id', None):
-            target_scope = self.current_scope
-            while target_scope.parent and target_scope.scope_type != 'function' and target_scope.scope_type != 'global':
-                target_scope = target_scope.parent
-            self._extract_declarations(node.id, 'function', target_scope)
             
         elif node.type == 'ClassDeclaration' and getattr(node, 'id', None):
             self._extract_declarations(node.id, 'class', self.current_scope)
@@ -196,7 +195,7 @@ class RenameAnalyzer:
 
     def _flatten_and_suggest(self, scope: RenameScope):
         """Generates names iteratively while avoiding collisions in the scope chain."""
-        for name, info in scope.bindings.items():
+        for _name, info in scope.bindings.items():
             if info["is_suspicious"]:
                 prefix = {"function": "func", "param": "param", "class": "class_name"}.get(info["kind"], "var")
                 
@@ -215,7 +214,7 @@ class RenameAnalyzer:
         for child in scope.children:
             self._flatten_and_suggest(child)
 
-    def transform(self, source_code: str, approved_renames: List[Dict[str, Any]]) -> str:
+    def transform(self, source_code: str, approved_renames: list[dict[str, Any]]) -> str:
         """Applies renaming replacements strictly on the AST bounds."""
         replacements = []
         for r in approved_renames:

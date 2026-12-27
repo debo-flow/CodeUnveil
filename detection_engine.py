@@ -1,5 +1,5 @@
 import re
-from typing import Dict, Any, List
+from typing import Any
 from signature_db import SignatureDB
 
 class DetectionEngine:
@@ -8,7 +8,7 @@ class DetectionEngine:
     def __init__(self):
         self.signatures = SignatureDB.get_signatures()
 
-    def analyze(self, source_code: str, ast_metrics: Dict[str, Any]) -> Dict[str, Any]:
+    def analyze(self, source_code: str, ast_metrics: dict[str, Any]) -> dict[str, Any]:
         """Runs the detection heuristic against the gathered metrics."""
         
         # Merge AST stats and complexity for easy rule evaluation
@@ -48,6 +48,7 @@ class DetectionEngine:
         fingerprint = self._fingerprint(source_code, detected_signatures, metrics)
 
         return {
+            "status": "success",
             "severity_level": severity_level,
             "severity_name": self._severity_name(severity_level),
             "explanation": severity_explanation,
@@ -66,19 +67,18 @@ class DetectionEngine:
         }
         return steps.get(sig_id, "Review code structure manually.")
 
-    def _calculate_severity(self, max_sig_severity: int, total_score: int, metrics: Dict[str, Any]) -> tuple[int, str]:
+    def _calculate_severity(self, max_sig_severity: int, total_score: int, metrics: dict[str, Any]) -> tuple[int, str]:
         if total_score == 0:
             return 0, "No obfuscation signatures detected. Code appears clean."
         
         funcs = metrics.get("functions", 1)
         if funcs == 0: funcs = 1
-        vars_count = metrics.get("variables", 1)
 
         if max_sig_severity == 1 and total_score <= 2:
             return 1, "Only identifier mangling detected. Likely standard minification."
         elif max_sig_severity <= 2 and total_score <= 5:
             return 2, "Light obfuscation. Basic string hiding and variable mangling."
-        elif max_sig_severity <= 3 or total_score <= 9:
+        elif max_sig_severity <= 3 and total_score <= 9:
             return 3, "Moderate obfuscation. Likely uses string arrays and dead code injection."
         elif max_sig_severity == 4 and total_score <= 14:
             return 4, "Heavy obfuscation. Control flow flattening or debug protection actively used."
@@ -91,7 +91,7 @@ class DetectionEngine:
         names = {0: "Readable Code", 1: "Minified Code", 2: "Light Obfuscation", 3: "Moderate Obfuscation", 4: "Heavy Obfuscation", 5: "Highly Complex Obfuscation"}
         return names.get(level, "Unknown")
 
-    def _fingerprint(self, source_code: str, signatures: List[Dict[str, Any]], metrics: Dict[str, Any]) -> Dict[str, Any]:
+    def _fingerprint(self, source_code: str, signatures: list[dict[str, Any]], metrics: dict[str, Any]) -> dict[str, Any]:
         sig_ids = [s["id"] for s in signatures]
         
         # 1. Webpack

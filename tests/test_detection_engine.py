@@ -1,6 +1,4 @@
-import pytest
 from detection_engine import DetectionEngine
-from ast_engine import ASTAnalyzer
 
 def test_signature_id_mangling():
     ast_metrics = {

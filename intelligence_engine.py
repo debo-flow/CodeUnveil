@@ -1,6 +1,6 @@
 import esprima
 import networkx as nx
-from typing import Dict, Any, List
+from typing import Any
 
 class AdvancedTaintAnalyzer:
     """Static Taint Tracking and Security Evidence Graph generator."""
@@ -11,7 +11,7 @@ class AdvancedTaintAnalyzer:
         self.findings = []
         self.evidence_graph = nx.DiGraph()
 
-    def analyze(self, code: str) -> Dict[str, Any]:
+    def analyze(self, code: str) -> dict[str, Any]:
         self.tainted_vars.clear()
         self.findings.clear()
         self.evidence_graph.clear()
@@ -74,7 +74,7 @@ class AdvancedTaintAnalyzer:
 class FunctionBehaviorExplainer:
     """Generates evidence-based Natural-Language explanations of code algorithms."""
     
-    def explain(self, ast_data: Dict[str, Any], call_data: Dict[str, Any]) -> List[Dict[str, str]]:
+    def explain(self, ast_data: dict[str, Any], call_data: dict[str, Any]) -> list[dict[str, str]]:
         explanations = []
         funcs = call_data.get("functions", {})
         

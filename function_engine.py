@@ -1,6 +1,5 @@
 import esprima
-import json
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class FunctionAnalyzer:
     """Advanced JavaScript Function Analysis & Wrapper Deobfuscation Engine."""
@@ -38,7 +37,7 @@ class FunctionAnalyzer:
             elif hasattr(val, 'type'):
                 self._add_parents(val, node)
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         self.reset()
         if not source_code or not source_code.strip():
             return {"status": "error", "message": "Empty input"}
@@ -78,7 +77,7 @@ class FunctionAnalyzer:
             name = getattr(node.id, 'name', None) if getattr(node, 'id', None) else None
             is_anonymous = name is None
             
-            if is_anonymous: 
+            if is_anonymous:
                 self.stats["anonymous_functions"] += 1
                 name = self._get_uid() # assign internal name for tracking
             else:
@@ -207,7 +206,7 @@ class FunctionAnalyzer:
         dot.append('}')
         return "\n".join(dot)
 
-    def transform(self, source_code: str, approved_simplifications: List[Dict[str, Any]]) -> str:
+    def transform(self, source_code: str, approved_simplifications: list[dict[str, Any]]) -> str:
         replacements = []
         for l in approved_simplifications:
             if not l.get("apply", False): continue

@@ -1,7 +1,6 @@
 import time
-import copy
-from typing import Dict, Any, List, Tuple
-from perf_engine import PipelineOrchestrator, AnalysisCache, Profiler
+from typing import Any
+from perf_engine import PipelineOrchestrator, AnalysisCache
 from validation_engine import ValidationEngine
 from intelligence_engine import AdvancedTaintAnalyzer, FunctionBehaviorExplainer
 
@@ -14,11 +13,10 @@ class MultiPassOrchestrator(PipelineOrchestrator):
         super().__init__(cache)
         self.validation_engine = ValidationEngine()
 
-    def execute_multipass(self, source_code: str, config: Dict[str, Any]) -> Dict[str, Any]:
+    def execute_multipass(self, source_code: str, config: dict[str, Any]) -> dict[str, Any]:
         max_passes = config.get("max_passes", 3)
         current_code = source_code
         history = []
-        profiler = Profiler()
         
         final_state = {}
         pass_metrics = []
@@ -43,7 +41,9 @@ class MultiPassOrchestrator(PipelineOrchestrator):
             sem_issues = diff_results.get("semantic_diff", {}).get("issues", [])
             
             if dangerous or any("DANGER" in issue for issue in sem_issues):
-                # Validation failed, rollback to previous stable code
+                if not final_state:
+                    final_state = state
+                    final_state["processed_code"] = current_code
                 final_state["status"] = "Success (Rolled Back)"
                 final_state["rollback_reason"] = "Unsafe semantic shifts detected."
                 break
@@ -75,6 +75,6 @@ class MultiPassOrchestrator(PipelineOrchestrator):
             final_state["taint_results"] = taint_engine.analyze(final_state["processed_code"])
             
             explainer = FunctionBehaviorExplainer()
-            final_state["nlp_explanations"] = explainer.explain(final_state.get("m2_results", {}), final_state.get("m10_results", {}))
+            final_state["nlp_explanations"] = explainer.explain(final_state.get("m2_results", {}), final_state.get("m18_results", {}))
 
         return final_state

@@ -1,9 +1,7 @@
 import os
 import sys
-import json
 import importlib.util
-import traceback
-from typing import Dict, Any, List, Optional
+from typing import Any
 from workspace_engine import WorkspaceDB
 
 # ---------------------------------------------------------
@@ -16,8 +14,8 @@ class PluginPermissions:
     REGISTER_RULES = "register_rules"
 
 class PluginMetadata:
-    def __init__(self, plugin_id: str, name: str, version: str, description: str, author: str, 
-                 category: str, permissions: List[str]):
+    def __init__(self, plugin_id: str, name: str, version: str, description: str, author: str,
+                 category: str, permissions: list[str]):
         self.plugin_id = plugin_id
         self.name = name
         self.version = version
@@ -33,7 +31,7 @@ class BasePlugin:
     """Base SDK interface for all CodeUnveil plugins."""
     metadata: PluginMetadata = None
     
-    def initialize(self, context: Dict[str, Any]) -> bool:
+    def initialize(self, context: dict[str, Any]) -> bool:
         """Called during plugin startup."""
         return True
         
@@ -43,18 +41,18 @@ class BasePlugin:
 
 class DetectionPlugin(BasePlugin):
     """SDK for registering custom security and obfuscation rules."""
-    def get_custom_rules(self) -> List[Any]:
-        # Returns List[SecurityRule] mapped for security_engine.py
+    def get_custom_rules(self) -> list[Any]:
+        # Returns list[SecurityRule] mapped for security_engine.py
         return []
 
 class TransformationPlugin(BasePlugin):
     """SDK for registering custom AST or Code transformations."""
-    def transform(self, code: str, ast_data: Dict[str, Any]) -> str:
+    def transform(self, code: str, ast_data: dict[str, Any]) -> str:
         return code
 
 class AnalysisPlugin(BasePlugin):
     """SDK for extending static analysis metrics."""
-    def analyze(self, code: str, ast_data: Dict[str, Any]) -> Dict[str, Any]:
+    def analyze(self, code: str, ast_data: dict[str, Any]) -> dict[str, Any]:
         return {}
 
 # ---------------------------------------------------------
@@ -73,8 +71,8 @@ class PluginRegistry:
         return cls._instance
 
     def __init__(self):
-        self.discovered_plugins: Dict[str, Dict[str, Any]] = {}  # id -> { class, metadata, path }
-        self.active_instances: Dict[str, BasePlugin] = {}
+        self.discovered_plugins: dict[str, dict[str, Any]] = {}  # id -> { class, metadata, path }
+        self.active_instances: dict[str, BasePlugin] = {}
         self._load_state()
         self.discover_plugins()
 
@@ -147,7 +145,7 @@ class CustomTransform(TransformationPlugin):
                     print(f"Failed to load plugin {filename}: {str(e)}")
         self._save_state()
 
-    def enable_plugin(self, plugin_id: str) -> Tuple[bool, str]:
+    def enable_plugin(self, plugin_id: str) -> tuple[bool, str]:
         if plugin_id not in self.discovered_plugins:
             return False, "Plugin not found."
             
@@ -195,5 +193,5 @@ class CustomTransform(TransformationPlugin):
             del self.state[plugin_id]
             self._save_state()
 
-    def get_active_plugins_by_type(self, plugin_type: type) -> List[BasePlugin]:
+    def get_active_plugins_by_type(self, plugin_type: type) -> list[BasePlugin]:
         return [p for p in self.active_instances.values() if isinstance(p, plugin_type)]

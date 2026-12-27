@@ -5,7 +5,7 @@ import time
 import zipfile
 import io
 import shutil
-from typing import Dict, Any, List
+from typing import Any
 
 STORAGE_DIR = ".codeunveil_data"
 FILES_DIR = os.path.join(STORAGE_DIR, "files")
@@ -38,21 +38,22 @@ class WorkspaceDB:
         for table in ["workspaces", "projects", "profiles", "history", "sessions"]:
             path = os.path.join(STORAGE_DIR, f"{table}.json")
             if not os.path.exists(path):
-                with open(path, "w") as f:
+                with open(path, "w", encoding="utf-8") as f:
                     # Inject default profiles
                     if table == "profiles": json.dump(DEFAULT_PROFILES, f)
                     else: json.dump({}, f)
 
     @staticmethod
-    def read(table: str) -> Dict[str, Any]:
+    def read(table: str) -> dict[str, Any]:
         try:
-            with open(os.path.join(STORAGE_DIR, f"{table}.json"), "r") as f:
+            with open(os.path.join(STORAGE_DIR, f"{table}.json"), encoding="utf-8") as f:
                 return json.load(f)
         except Exception: return {}
 
     @staticmethod
-    def write(table: str, data: Dict[str, Any]):
-        with open(os.path.join(STORAGE_DIR, f"{table}.json"), "w") as f:
+    def write(table: str, data: dict[str, Any]):
+        os.makedirs(STORAGE_DIR, exist_ok=True)
+        with open(os.path.join(STORAGE_DIR, f"{table}.json"), "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
 
 
@@ -60,11 +61,15 @@ class ConfigManager:
     """Manages hierarchical configurations and reusable profiles."""
     
     @staticmethod
-    def get_profiles() -> Dict[str, Any]:
-        return WorkspaceDB.read("profiles")
+    def get_profiles() -> dict[str, Any]:
+        profs = WorkspaceDB.read("profiles")
+        if "default" not in profs:
+            WorkspaceDB.init_db()
+            profs = WorkspaceDB.read("profiles")
+        return profs
 
     @staticmethod
-    def create_profile(name: str, config: Dict[str, Any]) -> str:
+    def create_profile(name: str, config: dict[str, Any]) -> str:
         profs = ConfigManager.get_profiles()
         pid = str(uuid.uuid4())
         profs[pid] = {"name": name, "config": config}
@@ -72,7 +77,7 @@ class ConfigManager:
         return pid
 
     @staticmethod
-    def get_effective_config(project_id: str) -> Dict[str, Any]:
+    def get_effective_config(project_id: str) -> dict[str, Any]:
         # Resolution: Project > Workspace > Base Profile > Default
         projects = WorkspaceDB.read("projects")
         workspaces = WorkspaceDB.read("workspaces")
@@ -116,7 +121,7 @@ class HistoryManager:
         WorkspaceDB.write("history", history)
 
     @staticmethod
-    def get_project_history(project_id: str) -> List[Dict[str, Any]]:
+    def get_project_history(project_id: str) -> list[dict[str, Any]]:
         history = WorkspaceDB.read("history")
         events = [v for k, v in history.items() if v["project_id"] == project_id]
         return sorted(events, key=lambda x: x["timestamp"], reverse=True)
@@ -139,7 +144,7 @@ class WorkspaceEngine:
         WorkspaceDB.write("workspaces", ws)
         return wid
 
-    def get_workspaces(self) -> Dict[str, Any]:
+    def get_workspaces(self) -> dict[str, Any]:
         return WorkspaceDB.read("workspaces")
 
     # --- PROJECTS ---
@@ -156,13 +161,13 @@ class WorkspaceEngine:
         HistoryManager.log(pid, "PROJECT_CREATED", f"Project '{name}' initialized.")
         return pid
 
-    def get_projects(self, workspace_id: str = None) -> List[Dict[str, Any]]:
+    def get_projects(self, workspace_id: str = None) -> list[dict[str, Any]]:
         projs = WorkspaceDB.read("projects")
         if workspace_id:
             return [p for p in projs.values() if p["workspace_id"] == workspace_id]
         return list(projs.values())
         
-    def get_project(self, project_id: str) -> Dict[str, Any]:
+    def get_project(self, project_id: str) -> dict[str, Any]:
         return WorkspaceDB.read("projects").get(project_id)
 
     def delete_project(self, project_id: str):
@@ -184,7 +189,7 @@ class WorkspaceEngine:
         projs = WorkspaceDB.read("projects")
         if project_id not in projs: return
         
-        safe_name = os.path.basename(filename) # Prevent traversal
+        safe_name = os.path.basename(filename.replace("\\", "/"))  # Cross-platform traversal guard
         file_path = os.path.join(FILES_DIR, project_id, safe_name)
         
         with open(file_path, "w", encoding="utf-8") as f:
@@ -198,15 +203,15 @@ class WorkspaceEngine:
         HistoryManager.log(project_id, "FILE_ADDED", f"File '{safe_name}' added.")
 
     def get_file_content(self, project_id: str, filename: str) -> str:
-        safe_name = os.path.basename(filename)
+        safe_name = os.path.basename(filename.replace("\\", "/"))
         path = os.path.join(FILES_DIR, project_id, safe_name)
         if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 return f.read()
         return ""
 
     # --- SESSIONS & SNAPSHOTS ---
-    def save_session(self, project_id: str, session_name: str, results: Dict[str, Any]):
+    def save_session(self, project_id: str, session_name: str, results: dict[str, Any]):
         sess = WorkspaceDB.read("sessions")
         sid = str(uuid.uuid4())
         
@@ -223,7 +228,7 @@ class WorkspaceEngine:
         WorkspaceDB.write("sessions", sess)
         HistoryManager.log(project_id, "SESSION_SAVED", f"Analysis session '{session_name}' completed.")
 
-    def get_sessions(self, project_id: str) -> List[Dict[str, Any]]:
+    def get_sessions(self, project_id: str) -> list[dict[str, Any]]:
         sess = WorkspaceDB.read("sessions")
         return sorted([s for s in sess.values() if s["project_id"] == project_id], key=lambda x: x["timestamp"], reverse=True)
 
@@ -262,7 +267,7 @@ class WorkspaceEngine:
                 if info.is_dir() or not info.filename.startswith("src/"): continue
                 if info.file_size > 10 * 1024 * 1024: continue # Skip massive files
                 
-                safe_name = os.path.basename(info.filename)
+                safe_name = os.path.basename(info.filename.replace("\\", "/"))
                 if not safe_name or ".." in safe_name: continue
                 
                 content = z.read(info).decode('utf-8', errors='replace')

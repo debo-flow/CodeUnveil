@@ -1,6 +1,4 @@
-import pytest
-import os
-from plugin_engine import PluginRegistry, PluginMetadata, PluginPermissions, DetectionPlugin, PLUGIN_DIR
+from plugin_engine import PluginRegistry, PluginMetadata, PluginPermissions, DetectionPlugin
 from api_server import LocalAPIServer
 
 def test_plugin_metadata_and_permissions():

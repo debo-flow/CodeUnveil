@@ -1,4 +1,3 @@
-import pytest
 from sym_engine import SymEngine
 
 def test_sym_feasible_branch():

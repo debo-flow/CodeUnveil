@@ -1,6 +1,5 @@
 import esprima
-import json
-from typing import Dict, Any
+from typing import Any
 
 class ASTAnalyzer:
     def __init__(self):
@@ -16,7 +15,7 @@ class ASTAnalyzer:
             "max_nesting_depth": 0, "cyclomatic_complexity": 1,
             "suspicious_wrappers": 0, "computed_property_access": 0,
             "unusual_variable_names": 0, "large_string_collections": 0,
-            "switch_in_loop": 0, "debugger_statements": 0, 
+            "switch_in_loop": 0, "debugger_statements": 0,
             "unary_booleans": 0, "empty_blocks": 0
         }
         self.raw_ast = None
@@ -99,7 +98,7 @@ class ASTAnalyzer:
             if isinstance(value, list) or hasattr(value, 'type'):
                 self._walk_ast(value, depth + 1, current_in_loop)
 
-    def analyze(self, code: str) -> Dict[str, Any]:
+    def analyze(self, code: str) -> dict[str, Any]:
         self.reset_metrics()
         if not code or not code.strip(): raise ValueError("Input code is empty.")
         if len(code) > 1024 * 1024: raise ValueError("File exceeds 1MB limit.")

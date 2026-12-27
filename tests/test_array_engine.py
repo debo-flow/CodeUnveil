@@ -1,4 +1,3 @@
-import pytest
 from array_engine import ArrayAnalyzer
 
 def test_array_detection():

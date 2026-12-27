@@ -3,13 +3,13 @@ import base64
 import urllib.parse
 import codecs
 import binascii
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any
 
 class EncodingAnalyzer:
     """Handles advanced heuristic encoding detection and secure multi-layer decoding."""
     
     @staticmethod
-    def _is_valid_text(b: bytes) -> Tuple[bool, str]:
+    def _is_valid_text(b: bytes) -> tuple[bool, str]:
         """Validates if bytes represent readable text (UTF-8 or UTF-16) to avoid false positives."""
         try:
             text = b.decode('utf-8')
@@ -18,17 +18,18 @@ class EncodingAnalyzer:
             if len(text) > 0 and control_chars < len(text) * 0.1:
                 return True, text
         except UnicodeDecodeError:
-            try:
-                text = b.decode('utf-16')
-                control_chars = sum(1 for c in text if ord(c) < 32 and c not in '\r\n\t')
-                if len(text) > 0 and control_chars < len(text) * 0.1:
-                    return True, text
-            except UnicodeDecodeError:
-                pass
+            if b.startswith((b'\xff\xfe', b'\xfe\xff')):
+                try:
+                    text = b.decode('utf-16')
+                    control_chars = sum(1 for c in text if ord(c) < 32 and c not in '\r\n\t')
+                    if len(text) > 0 and control_chars < len(text) * 0.1:
+                        return True, text
+                except UnicodeDecodeError:
+                    pass
         return False, ""
 
     @staticmethod
-    def decode_step(s: str) -> Tuple[Optional[str], Optional[str]]:
+    def decode_step(s: str) -> tuple[str | None, str | None]:
         """Attempts to decode a string using various encoding schemes based on pattern matching."""
         
         # 1. URL Encoding
@@ -37,7 +38,16 @@ class EncodingAnalyzer:
             if dec != s:
                 return dec, "URL Encoding"
 
-        # 2. Hexadecimal Encoding
+        # 2. Binary String (most specific charset — must run before Hex/Base64)
+        if len(s) >= 8 and len(s) % 8 == 0 and re.match(r'^[01]+$', s):
+            try:
+                raw_bytes = bytes(int(s[i:i+8], 2) for i in range(0, len(s), 8))
+                is_valid, text = EncodingAnalyzer._is_valid_text(raw_bytes)
+                if is_valid: return text, "Binary (8-bit)"
+            except ValueError:
+                pass
+
+        # 3. Hexadecimal Encoding
         if len(s) >= 4 and len(s) % 2 == 0 and re.match(r'^[0-9a-fA-F]+$', s):
             try:
                 raw_bytes = bytes.fromhex(s)
@@ -46,7 +56,7 @@ class EncodingAnalyzer:
             except ValueError:
                 pass
 
-        # 3. Base64 Encoding
+        # 4. Base64 Encoding
         if len(s) >= 8 and re.match(r'^[a-zA-Z0-9+/]+={0,2}$', s):
             try:
                 # Add padding if missing just in case
@@ -57,7 +67,7 @@ class EncodingAnalyzer:
             except binascii.Error:
                 pass
 
-        # 4. Base64URL Encoding
+        # 5. Base64URL Encoding
         if len(s) >= 8 and re.match(r'^[a-zA-Z0-9\-_]+={0,2}$', s):
             try:
                 padded = s + '=' * (-len(s) % 4)
@@ -66,21 +76,12 @@ class EncodingAnalyzer:
                 if is_valid: return text, "Base64URL"
             except binascii.Error:
                 pass
-
-        # 5. Binary String
-        if len(s) >= 8 and len(s) % 8 == 0 and re.match(r'^[01]+$', s):
-            try:
-                raw_bytes = bytes(int(s[i:i+8], 2) for i in range(0, len(s), 8))
-                is_valid, text = EncodingAnalyzer._is_valid_text(raw_bytes)
-                if is_valid: return text, "Binary (8-bit)"
-            except ValueError:
-                pass
                 
         # 6. Unicode Escapes (\uXXXX or \xXX directly inside a payload string)
         if r'\u' in s or r'\x' in s:
             try:
                 # encode as utf8 then decode using unicode_escape parser
-                dec = codecs.decode(s.encode('utf-8'), 'unicode_escape').decode('utf-8')
+                dec = codecs.decode(s, 'unicode_escape')
                 if dec != s: return dec, "Unicode Escapes"
             except Exception:
                 pass
@@ -88,7 +89,7 @@ class EncodingAnalyzer:
         return None, None
 
     @staticmethod
-    def multi_layer_decode(s: str, max_depth: int = 5) -> Dict[str, Any]:
+    def multi_layer_decode(s: str, max_depth: int = 5) -> dict[str, Any]:
         """Iteratively decodes layers of encoding to reveal the inner payload."""
         current = s
         history = []
@@ -113,7 +114,7 @@ class EncodingAnalyzer:
         }
 
     @staticmethod
-    def analyze_payloads(strings_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def analyze_payloads(strings_list: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Takes string metadata from M3 AST and detects hidden payload encodings."""
         results = []
         seen = set()

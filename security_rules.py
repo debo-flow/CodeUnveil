@@ -1,7 +1,8 @@
-from typing import Dict, Any, Callable, List
+from collections.abc import Callable
+from typing import Any
 
 class SecurityRule:
-    def __init__(self, rule_id: str, name: str, category: str, severity: str, 
+    def __init__(self, rule_id: str, name: str, category: str, severity: str,
                  description: str, remediation: str, matcher: Callable[[Any], bool], confidence: str = "High"):
         self.id = rule_id
         self.name = name
@@ -14,7 +15,7 @@ class SecurityRule:
 
 class RuleSet:
     @staticmethod
-    def _is_call_to(node: Any, func_names: List[str]) -> bool:
+    def _is_call_to(node: Any, func_names: list[str]) -> bool:
         if node.type == 'CallExpression' and getattr(node.callee, 'type', '') == 'Identifier':
             return node.callee.name in func_names
         # Handle window.eval, document.write, etc.
@@ -24,14 +25,14 @@ class RuleSet:
         return False
 
     @staticmethod
-    def _is_assignment_to(node: Any, prop_names: List[str]) -> bool:
+    def _is_assignment_to(node: Any, prop_names: list[str]) -> bool:
         if node.type == 'AssignmentExpression' and getattr(node.left, 'type', '') == 'MemberExpression':
             prop = getattr(node.left.property, 'name', '')
             return prop in prop_names and not getattr(node.left, 'computed', False)
         return False
 
     @staticmethod
-    def get_rules() -> List[SecurityRule]:
+    def get_rules() -> list[SecurityRule]:
         return [
             SecurityRule(
                 "SEC_DYN_EVAL", "Dynamic Code Execution (eval)", "Dynamic Execution", "Critical",
@@ -67,6 +68,6 @@ class RuleSet:
                 "SEC_STORAGE", "Browser Storage Access", "Data Collection", "Low",
                 "Accessing localStorage, sessionStorage, or cookies. Often used by trackers or stealers.",
                 "Ensure sensitive data (tokens) are not stored in easily accessible local storage.",
-                lambda n: n.type == 'MemberExpression' and getattr(n.property, 'name', '') in ['localStorage', 'sessionStorage', 'cookie']
+                lambda n: n.type == 'MemberExpression' and (getattr(n.property, 'name', '') in ['localStorage', 'sessionStorage', 'cookie'] or getattr(n.object, 'name', '') in ['localStorage', 'sessionStorage'])
             )
         ]

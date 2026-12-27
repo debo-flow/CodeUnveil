@@ -1,4 +1,3 @@
-import pytest
 from rename_engine import RenameAnalyzer
 
 def test_identifier_extraction_and_suspicious_detection():

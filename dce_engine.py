@@ -1,6 +1,5 @@
 import esprima
-import json
-from typing import Dict, Any, List, Tuple
+from typing import Any
 
 class Scope:
     def __init__(self, parent=None, scope_type="block"):
@@ -29,8 +28,8 @@ class ScopeManager:
         for name, info in self.current.declarations.items():
             if name not in self.current.used:
                 self.all_unused.append({
-                    "name": name, 
-                    "node": info["node"], 
+                    "name": name,
+                    "node": info["node"],
                     "kind": info["kind"]
                 })
         self.current = self.current.parent
@@ -85,7 +84,7 @@ class DCEAnalyzer:
             elif hasattr(val, 'type'):
                 self._add_parents(val, node)
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         """Performs advanced scope and unreachable branch analysis."""
         self.reset()
         if not source_code or not source_code.strip():
@@ -96,6 +95,7 @@ class DCEAnalyzer:
             tree = esprima.parseScript(source_code, {"range": True, "tolerant": True})
             self._add_parents(tree)
             self._walk(tree)
+            self.scopes.exit()
             
             # Post-processing stats
             for un in self.scopes.all_unused:
@@ -118,7 +118,10 @@ class DCEAnalyzer:
     def _walk(self, node: Any):
         if not node or not hasattr(node, 'type'): return
 
-        is_scope = node.type in ['BlockStatement', 'Program']
+        if node.type == 'FunctionDeclaration' and getattr(node, 'id', None) and node.id.type == 'Identifier':
+            self.scopes.declare(node.id.name, node, 'function')
+
+        is_scope = node.type == 'BlockStatement'
         is_func = node.type in ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']
 
         if is_func:
@@ -133,8 +136,6 @@ class DCEAnalyzer:
         if node.type == 'VariableDeclarator' and node.id.type == 'Identifier':
             kind = getattr(node.parent, 'kind', 'var')
             self.scopes.declare(node.id.name, node, kind)
-        elif node.type == 'FunctionDeclaration' and getattr(node, 'id', None) and node.id.type == 'Identifier':
-            self.scopes.declare(node.id.name, node, 'function')
         
         # 2. Register References (Excluding declaration IDs and non-computed object keys)
         elif node.type == 'Identifier':
@@ -147,7 +148,7 @@ class DCEAnalyzer:
             is_falsy = val in [False, 0, None, ""]
             
             if is_falsy and hasattr(node.consequent, 'range'):
-                self.unreachable_nodes.append(node.consequent)
+                self.unreachable_nodes.append(node if not getattr(node, 'alternate', None) else node.consequent)
             elif is_truthy and getattr(node, 'alternate', None) and hasattr(node.alternate, 'range'):
                 self.unreachable_nodes.append(node.alternate)
 
@@ -157,6 +158,7 @@ class DCEAnalyzer:
             
             # Avoid falsely marking declarations or static properties as variable usage
             if node.type in ['VariableDeclarator', 'FunctionDeclaration'] and key == 'id': continue
+            if is_func and key == 'params': continue
             if node.type == 'MemberExpression' and not getattr(node, 'computed', False) and key == 'property': continue
             if node.type == 'Property' and not getattr(node, 'computed', False) and key == 'key': continue
 

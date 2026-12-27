@@ -2,10 +2,8 @@ import threading
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from typing import Dict, Any
 
 from perf_engine import PipelineOrchestrator, AnalysisCache
-from workspace_engine import ConfigManager
 
 app = FastAPI(title="CodeUnveil API", description="Local Programmatic API for automated static analysis.")
 
@@ -48,7 +46,7 @@ def health_check():
     return {"status": "healthy", "version": "Milestone 23"}
 
 class LocalAPIServer:
-    """Manages the background execution of the Uvicorn server to avoid blocking Streamlit."""
+    """Manages background execution of the Uvicorn API server."""
     _server_thread = None
     _server = None
     
@@ -59,6 +57,7 @@ class LocalAPIServer:
             
         config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error")
         cls._server = uvicorn.Server(config)
+        cls._server.install_signal_handlers = lambda: None
         
         cls._server_thread = threading.Thread(target=cls._server.run, daemon=True)
         cls._server_thread.start()
@@ -68,8 +67,9 @@ class LocalAPIServer:
     def stop(cls):
         if cls._server:
             cls._server.should_exit = True
-            cls._server_thread.join(timeout=2)
+            cls._server_thread.join(timeout=5)
             cls._server = None
+            cls._server_thread = None
             return True, "API Server stopped."
         return False, "Server is not running."
         

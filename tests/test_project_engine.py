@@ -1,4 +1,3 @@
-import pytest
 import io
 import zipfile
 from project_engine import ProjectAnalyzer

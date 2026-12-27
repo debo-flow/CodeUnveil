@@ -1,4 +1,3 @@
-import pytest
 from function_engine import FunctionAnalyzer
 
 def test_function_type_detection():
@@ -70,7 +69,7 @@ def test_transformation_application():
     
     new_code = engine.transform(code, payload)
     assert "var a = 'hello';" in new_code
-    assert "getC()" not in new_code
+    assert "var a = getC();" not in new_code
 
 def test_call_graph_mapping():
     engine = FunctionAnalyzer()

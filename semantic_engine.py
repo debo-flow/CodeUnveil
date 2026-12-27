@@ -1,6 +1,5 @@
 import esprima
-import json
-from typing import Dict, Any, List, Set, Tuple
+from typing import Any
 
 class SemanticSymbol:
     def __init__(self, name: str, kind: str, scope_level: int):
@@ -17,7 +16,10 @@ class SemanticScope:
         self.parent = parent
         self.scope_type = scope_type
         self.level = parent.level + 1 if parent else 0
-        self.symbols: Dict[str, SemanticSymbol] = {}
+        self.symbols: dict[str, SemanticSymbol] = {}
+        self.children = []
+        if self.parent:
+            self.parent.children.append(self)
 
     def declare(self, name: str, kind: str) -> SemanticSymbol:
         if name not in self.symbols:
@@ -52,7 +54,7 @@ class SemanticAnalyzer:
             "side_effects_detected": 0
         }
 
-    def analyze(self, source_code: str) -> Dict[str, Any]:
+    def analyze(self, source_code: str) -> dict[str, Any]:
         self.reset()
         if not source_code or not source_code.strip():
             return {"status": "error", "message": "Empty input"}
@@ -60,7 +62,7 @@ class SemanticAnalyzer:
         
         try:
             tree = esprima.parseScript(source_code, {"range": True, "loc": True, "tolerant": True})
-            
+            self._add_parents(tree)
             # Pass 1: Build Scopes, Symbols, and Control Deps
             self._walk_semantics(tree, self.global_scope)
             
@@ -77,8 +79,8 @@ class SemanticAnalyzer:
                 "status": "success",
                 "symbols": [
                     {
-                        "name": s.name, 
-                        "kind": s.kind, 
+                        "name": s.name,
+                        "kind": s.kind,
                         "types": list(s.inferred_types) or ["Unknown"],
                         "reads": s.reads,
                         "writes": s.writes,
@@ -93,7 +95,7 @@ class SemanticAnalyzer:
         except Exception as e:
             return {"status": "error", "message": f"Semantic Engine Error: {str(e)}"}
 
-    def _infer_type(self, node: Any, scope: SemanticScope) -> Set[str]:
+    def _infer_type(self, node: Any, scope: SemanticScope) -> set[str]:
         """Conservatively infers JavaScript data types statically."""
         if not node: return {"Unknown"}
         ntype = getattr(node, 'type', '')
@@ -148,7 +150,7 @@ class SemanticAnalyzer:
             
         return {"Unknown"}
 
-    def _walk_semantics(self, node: Any, current_scope: SemanticScope, active_conditions: List[str] = None):
+    def _walk_semantics(self, node: Any, current_scope: SemanticScope, active_conditions: list[str] = None):
         if not node or not hasattr(node, 'type'): return
         
         if active_conditions is None:
@@ -166,7 +168,7 @@ class SemanticAnalyzer:
             # Map Parameters
             for p in getattr(node, 'params', []):
                 if p.type == 'Identifier':
-                    sym = next_scope.declare(p.name, 'param')
+                    next_scope.declare(p.name, 'param')
                     
             # Semantic Function Analysis (M18)
             self._analyze_function_semantics(node, func_name, next_scope)
@@ -268,12 +270,29 @@ class SemanticAnalyzer:
             "features": list(features)
         }
 
+    def _add_parents(self, node: Any, parent: Any = None):
+        if not node or not hasattr(node, 'type'): return
+        node.parent = parent
+        for k, v in vars(node).items():
+            if k in ['type', 'loc', 'range', 'parent']: continue
+            if isinstance(v, list):
+                for item in v: self._add_parents(item, node)
+            elif hasattr(v, 'type'):
+                self._add_parents(v, node)
+
+    def _root_object_name(self, node: Any) -> str:
+        curr = node
+        while getattr(curr, 'type', '') == 'MemberExpression':
+            curr = curr.object
+        return getattr(curr, 'name', '')
+
     def _detect_side_effects(self, node: Any):
         """Statically isolates operations that mutate environment state."""
         if node.type == 'AssignmentExpression' and node.left.type == 'MemberExpression':
-            if getattr(node.left.object, 'name', '') == 'document':
+            root_obj = self._root_object_name(node.left)
+            if root_obj == 'document':
                 self.side_effects.append(f"DOM Mutation: Assigned to document.{getattr(node.left.property, 'name', 'property')}")
-            if getattr(node.left.object, 'name', '') == 'window':
+            if root_obj == 'window':
                 self.side_effects.append(f"Global Mutation: Assigned to window.{getattr(node.left.property, 'name', 'property')}")
         if node.type == 'CallExpression' and getattr(node.callee, 'type', '') == 'Identifier':
             if node.callee.name == 'fetch':
@@ -285,6 +304,7 @@ class SemanticAnalyzer:
         p = getattr(node, 'parent', None)
         if not p: return False
         if p.type in ['VariableDeclarator', 'FunctionDeclaration'] and getattr(p, 'id', None) == node: return True
+        if p.type == 'AssignmentExpression' and getattr(p, 'left', None) == node: return True
         if p.type == 'MemberExpression' and p.property == node and not getattr(p, 'computed', False): return True
         if p.type == 'Property' and p.key == node and not getattr(p, 'computed', False): return True
         return False
@@ -292,8 +312,8 @@ class SemanticAnalyzer:
     def _flatten_symbols(self, scope: SemanticScope):
         for sym in scope.symbols.values():
             self.all_symbols.append(sym)
-        for child in getattr(scope, 'children', []): # Handled structurally implicitly via recursion if needed
-            pass # We recursively gathered scopes, but we can also just append in traversal.
+        for child in getattr(scope, 'children', []):
+            self._flatten_symbols(child)
             
     def _generate_dot(self) -> str:
         dot = [

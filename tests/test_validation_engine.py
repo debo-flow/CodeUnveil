@@ -1,4 +1,3 @@
-import pytest
 from validation_engine import ASTComparator, SemanticValidator, ValidationEngine
 import esprima
 

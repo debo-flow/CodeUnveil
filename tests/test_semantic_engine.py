@@ -1,4 +1,3 @@
-import pytest
 from semantic_engine import SemanticAnalyzer
 
 def test_type_inference_basic_and_union():

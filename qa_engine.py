@@ -1,9 +1,8 @@
 import time
-import json
 import traceback
 import platform
 import sys
-from typing import Dict, Any, List
+from typing import Any
 
 from perf_engine import PipelineOrchestrator, AnalysisCache
 from workspace_engine import WorkspaceDB, ConfigManager
@@ -22,7 +21,7 @@ class QAEngine:
             "security_audit": []
         }
 
-    def _get_environment_info(self) -> Dict[str, str]:
+    def _get_environment_info(self) -> dict[str, str]:
         return {
             "python_version": sys.version.split(' ')[0],
             "os_platform": platform.system(),
@@ -42,7 +41,7 @@ class QAEngine:
         elif status == "SKIPPED": self.results["summary"]["skipped"] += 1
         self.results["summary"]["total"] += 1
 
-    def run_comprehensive_audit(self) -> Dict[str, Any]:
+    def run_comprehensive_audit(self) -> dict[str, Any]:
         """Executes internal integration, integrity, and robustness checks."""
         self._test_data_integrity()
         self._test_parser_robustness()
@@ -68,7 +67,7 @@ class QAEngine:
                 self._record("data_integrity", "Config Profile Inheritance Engine", "PASS")
             else:
                 self._record("data_integrity", "Config Profile Inheritance Engine", "FAIL", "Default profile missing.")
-        except Exception as e:
+        except Exception:
             self._record("data_integrity", "Storage Integrity Tests", "FAIL", traceback.format_exc())
 
     def _test_parser_robustness(self):
@@ -96,10 +95,7 @@ class QAEngine:
     def _test_security_bounds(self):
         """Audits path traversal and execution boundaries."""
         import os
-        from project_engine import ProjectAnalyzer
-        
         # Test 1: Path Traversal
-        pa = ProjectAnalyzer()
         safe_path = os.path.basename("../../../../etc/passwd")
         if safe_path == "passwd":
             self._record("security_audit", "ZIP Path Traversal Neutralization", "PASS")
@@ -121,7 +117,7 @@ class QAEngine:
         
         synthetic_payload = """
         var _0xstate = '1|2'.split('|');
-        var x = 1; 
+        var x = 1;
         while(true) {
             switch(_0xstate[0]) {
                 case '1': x = x + 2; break;
@@ -152,7 +148,7 @@ class QAEngine:
                     self._record("regression_tests", "M13 Security Analysis Integration (Eval Det)", "FAIL")
             else:
                 self._record("regression_tests", "M1-M23 Cross-Module Integration Pipeline", "FAIL", results.get("status"))
-        except Exception as e:
+        except Exception:
             self._record("regression_tests", "M1-M23 Cross-Module Integration Pipeline", "FAIL", traceback.format_exc())
 
     def generate_html_report(self) -> str:

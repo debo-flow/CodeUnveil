@@ -1,4 +1,3 @@
-import pytest
 from security_engine import SecurityAnalyzer
 
 def test_eval_detection():
